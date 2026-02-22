@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zamanın Muhafızı: Kılıç Ustası</title>
+    <style>
+        * { touch-action: none; -webkit-user-select: none; user-select: none; box-sizing: border-box; }
+        body { margin: 0; overflow: hidden; background-color: #000; background-size: cover; background-position: center; font-family: 'Georgia', serif; transition: background 1.5s ease-in-out; }
+        #game-container { position: relative; width: 100vw; height: 100vh; display: none; }
+        
+        /* Logolar için stil */
+        .game-logo {
+            position: absolute;
+            top: 15px;
+            width: 80px; /* Logo boyutunu buradan ayarlayabilirsin */
+            z-index: 1600;
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        #logo-left { left: 15px; }
+        #logo-right { right: 15px; }
+
+        #intro-screen, #level-up-screen, #leaderboard-screen {
+            position: absolute; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.95);
+            display: flex; justify-content: center; align-items: center; z-index: 2000; color: white;
+        }
+        .panel {
+            display: flex; align-items: center; max-width: 1000px; gap: 30px;
+            padding: 40px; border: 4px ridge #d4af37; background: linear-gradient(135deg, #2b1d0e 0%, #1a0f05 100%);
+            border-radius: 25px; box-shadow: 0 0 40px rgba(212, 175, 55, 0.4);
+        }
+        #intro-img { width: 320px; border: 3px solid gold; border-radius: 15px; box-shadow: 0 0 20px gold; }
+        .story-text { font-size: 1.1em; line-height: 1.6; color: #f0e68c; margin-bottom: 20px; text-align: justify; }
+
+        #leaderboard-table { width: 100%; border-collapse: collapse; margin-top: 20px; color: gold; }
+        #leaderboard-table th, #leaderboard-table td { border-bottom: 1px solid #8b4513; padding: 10px; text-align: left; }
+
+        #question-box { 
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: #fffdf0; padding: 20px 40px; border: 6px ridge #8b4513; 
+            width: 800px; text-align: center; font-weight: 900; border-radius: 20px; 
+            color: #4e342e; font-size: 1.4em; z-index: 1500; box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            display: none;
+        }
+
+        #boss-speech {
+            position: absolute; right: 400px; top: 15%; background: white; color: black;
+            padding: 15px; border-radius: 15px; border: 3px solid #8b4513; font-weight: bold;
+            display: none; z-index: 2000; max-width: 250px; text-align: center;
+        }
+        #boss-speech::after {
+            content: ''; position: absolute; right: -20px; top: 20px;
+            border-width: 10px; border-style: solid; border-color: transparent transparent transparent white;
+        }
+
+        #question-group { position: absolute; right: -700px; top: 160px; display: flex; flex-direction: column; gap: 65px; align-items: center; z-index: 100; }
+        .option { background: linear-gradient(145deg, #e2a76f, #b07d4d); width: 420px; height: 80px; display: flex; align-items: center; justify-content: center; border: 5px solid #5d4037; border-radius: 20px 50px 20px 50px; color: #2b1d0e; font-weight: bold; font-size: 1.3em; text-align: center; }
+
+        #ui { position: absolute; bottom: 20px; left: 20px; background: rgba(0,0,0,0.85); color: gold; padding: 12px 25px; border-radius: 50px; z-index: 1000; border: 1px solid gold; font-size: 1.2em; }
+        #knight { position: absolute; width: 85px; z-index: 10; left: 100px; top: 300px; pointer-events: none; transition: top 0.1s ease-out; }
+        
+        #boss { position: absolute; right: 80px; top: 20%; width: 320px; display: none; z-index: 5; transition: transform 0.8s ease-in-out, top 1.5s ease-in-out, right 1.5s ease-in-out; }
+        #boss-hp-container { position: absolute; top: 120px; right: 50px; width: 350px; height: 20px; background: #222; border: 2px solid #ff4444; border-radius: 10px; display: none; z-index: 1000; overflow: hidden; }
+        #boss-hp-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #ff0000, #880000); transition: width 0.2s; }
+
+        .kilic { position: absolute; width: 60px; z-index: 9; animation: rotateSword 0.3s linear infinite; }
+        .projectile { position: absolute; width: 60px; z-index: 8; }
+        .hitit-projectile { width: 150px !important; filter: drop-shadow(0 0 15px red); }
+        
+        @keyframes rotateSword { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .boss-spin { animation: bossSpinAnim 1s ease-in-out; }
+        @keyframes bossSpinAnim { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<audio id="bg-music" src="arka fon.mp3" loop preload="auto"></audio>
+<audio id="boss-music" src="Boss ses.mp3" loop preload="auto"></audio>
+
+<img src="logo.png" id="logo-left" class="game-logo">
+<img src="logo.png" id="logo-right" class="game-logo">
+
+<div id="intro-screen">
+    <div class="panel">
+        <img src="giriş.png" id="intro-img">
+        <div class="content-box">
+            <h1 style="color:gold; text-shadow: 2px 2px black;">ZAMANIN MUHAFIZI</h1>
+            <div class="story-text">
+                Yüzyıllardır saklı kalan <strong>Kadim Bilgelik</strong> tehlike altında! Karanlık güçler, Mezopotamya'nın derinliklerinden Anadolu'nun bozkırlarına kadar uzanan tarihi silmek için harekete geçti. <br><br>
+                Sen, "Zamanın Muhafızı" olarak seçildin. Sümerlerin ilk yazısından Hititlerin demir silahlarına kadar her çağın bilgisini kılıcınla savunmalısın. <br><br>
+                <strong>Görevin:</strong> Soruları kılıcınla vurarak cevapla ve Bossları bozguna uğrat. Zaman seni bekliyor!
+            </div>
+            <input type="text" id="player-name" placeholder="Kahraman Adı..." maxlength="12" style="padding:15px; width:100%; margin-bottom:15px; border-radius:10px; border:none; font-size:1.1em;">
+            <button onclick="validateStart()" style="background:linear-gradient(to bottom, gold, #b8860b); padding:15px 40px; font-weight:bold; cursor:pointer; border-radius:30px; border:2px solid white; font-size:1.3em; width: 100%; color: #2b1d0e;">DESTANI BAŞLAT</button>
+        </div>
+    </div>
+</div>
+
+<div id="leaderboard-screen" style="display: none;">
+    <div class="panel">
+        <div style="width: 100%; text-align: center;">
+            <h1 style="color: gold;">ŞEREF LİSTESİ</h1>
+            <table id="leaderboard-table">
+                <thead><tr><th>Sıra</th><th>Kahraman</th><th>Skor</th></tr></thead>
+                <tbody id="leaderboard-body"></tbody>
+            </table>
+            <br>
+            <button onclick="location.reload()" style="padding:15px 40px; cursor:pointer; font-weight:bold; border-radius:20px; background: gold;">YENİDEN DENE</button>
+        </div>
+    </div>
+</div>
+
+<div id="game-container">
+    <div id="ui">Can: <span id="lives">❤️❤️❤️</span> | Skor: <span id="score-val">0</span> | <span id="q-count">1/10</span></div>
+    <div id="boss-hp-container"><div id="boss-hp-bar"></div></div>
+    <div id="question-group">
+        <div id="opt-0" class="option"></div>
+        <div id="opt-1" class="option"></div>
+        <div id="opt-2" class="option"></div>
+    </div>
+    <img src="şovalye.png" id="knight">
+    <img src="boss.png" id="boss">
+</div>
+
+<div id="question-box"></div>
+<div id="boss-speech"></div>
+
+<script>
+    let currentLevel = 1, currentIdx = 0, knightY = 300, groupX = -700;
+    let speed = 4.8, lives = 3, gameActive = false, isBossLevel = false;
+    let bossHP = 20, pName = "", score = 0, levelQuestions = [];
+    const QUESTIONS_PER_LEVEL = 10;
+    
+    // Ses Kontrolleri
+    const bossAudio = document.getElementById('boss-music');
+    const bgAudio = document.getElementById('bg-music');
+    bgAudio.volume = 0.2; // Arka plan müziği seviyesi %20
+
+    const levelAssets = {
+        1: { bg: "arkaplan.png", boss: "boss.png" },
+        2: { bg: "asma bahçesi.jpg", boss: "hamurbos.png" },
+        3: { bg: "asur.jpg", boss: "asur bos.png" },
+        4: { bg: "hitit.jpg", boss: "hititboss.png" }
+    };
+
+    const bossQuotes = {
+        1: ["Bu zigguratlar benim!", "Sümer yazısını okuyamazsın!"],
+        2: ["Hammurabi kanunları seni yargılayacak!", "Asma bahçelerimde kaybolacaksın!"],
+        3: ["Kervanların ticaretini ben bozarım!", "Yazıyı getirdik ama seni sileceğiz!"],
+        4: ["Hattuşaş'ın aslanları seni parçalar!", "Bin tanrı bile seni kurtaramaz!"]
+    };
+
+    const rawQuestions = {
+        1: [ {q:"Sümerlerin inşa ettiği çok katlı tapınaklara ne denir?", a:0, options:["Ziggurat","Piramit","Saray"]}, {q:"Çivi yazısının yazıldığı kil parçalarına ne ad verilir?", a:1, options:["Kağıt","Kil Tablet","Deri"]}, {q:"Sümerlerin gökyüzünü izlemek için kullandıkları bilim?", a:0, options:["Astronomi","Müzik","Resim"]}, {q:"Sümerlerde zigguratların en alt katı nedir?", a:1, options:["Oyun odası","Depo","Yüzme havuzu"]}, {q:"Sümerler tekerleği ne için kullanmıştır?", a:2, options:["Uyumak","Yemek","Ulaşım"]}, {q:"Zigguratların en üst katı ne olarak kullanılırdı?", a:2, options:["Mutfak","Balkon","Gözlemevi"]}, {q:"Tarihin ilk yazılı kanunlarını yapan Sümer kralı?", a:1, options:["Hammurabi","Urugakina","Sargon"]}, {q:"Uruk kralının ünlü destanı?", a:0, options:["Gılgamış","Oğuz Kağan","İlyada"]}, {q:"Tekerleğin icadı neyi geliştirmiştir?", a:2, options:["Okumayı","Yüzmeyi","Taşımacılığı"]}, {q:"Sümer şehir devletlerinin başında bulunan rahip-krallara ne denir?", a:2, options:["Firavun","Han","Patesi"]} ],
+        2: [ {q:"'Göze göz, dişe diş' kanunları kime aittir?", a:1, options:["Sargon","Hammurabi","Nabukadnezar"]}, {q:"Babil'in asma bahçeleri kimin için yapılmıştır?", a:0, options:["Eşi için","Kendisi için","Ordusu için"]}, {q:"Mavi renkli görkemli Babil kapısı?", a:1, options:["Altın Kapı","İştar Kapısı","Aslanlı Kapı"]}, {q:"Babil Kulesi hangi uygarlığa aittir?", a:0, options:["Babiller","Asurlar","Sümerler"]}, {q:"Babiller daireyi kaç dereceye bölmüşlerdir?", a:1, options:["180","360","400"]}, {q:"Dünyanın yedi harikasından biri kabul edilen Babil yapısı?", a:0, options:["Asma Bahçeleri","Artemis Tapınağı","Mozole"]}, {q:"Hammurabi kanunlarının temel ilkesi?", a:0, options:["Kısasa Kısas","Hoşgörü","Fidye"]}, {q:"Babil devletinin başkenti?", a:2, options:["Ninova","Hattuşaş","Babil"]}, {q:"Babiller hangi bölgede kurulmuştur?", a:0, options:["Güney Mezopotamya","Batı Anadolu","Nil"]}, {q:"Babil ordusunda kullanılan en etkili savaş aracı?", a:2, options:["Kalyon","Mancınık","Savaş Arabaları"]} ],
+        3: [ {q:"Anadolu'ya yazıyı kim getirmiştir?", a:1, options:["Sümerler","Asurlular","Lidyalılar"]}, {q:"Tarihin ilk kütüphanesi nerededir?", a:0, options:["Ninova","Hattuşaş","İstanbul"]}, {q:"Asurluların pazar yerlerine ne denir?", a:2, options:["Ziggurat","Market","Karum"]}, {q:"Asurlular Anadolu'ya neyi öğretmiştir?", a:1, options:["Yüzmeyi","Yazıyı","Dans etmeyi"]}, {q:"İlk büyük kütüphaneyi kuran Asur kralı?", a:2, options:["Babiller","Hititler","Asurbanipal"]}, {q:"Kayseri Kültepe'de bulunan ilk yazılı belgeler?", a:0, options:["Ticaret Tabletleri","Yasalar","Destanlar"]}, {q:"Asur devletinin başkenti neresidir?", a:2, options:["Sard","Efes","Ninova"]}, {q:"Asurlu tüccarların Anadolu'daki en ünlü merkezi?", a:2, options:["Gordion","Tuşpa","Kültepe"]}, {q:"Asurların en önemli geçim kaynağı nedir?", a:0, options:["Kara Ticareti","Tarım","Balıkçılık"]}, {q:"Asurlar hangi yazı türünü kullanmıştır?", a:0, options:["Çivi Yazısı","Hiyeroglif","Latin"]} ],
+        4: [ {q:"Hititlerin başkenti neresidir?", a:1, options:["Ninova","Hattuşaş","Efes"]}, {q:"Tarihteki ilk yazılı antlaşma hangisidir?", a:0, options:["Kadeş","Ankara","Mısır"]}, {q:"Hitit kraliçelerine ne denir?", a:1, options:["Sultan","Tavananna","Ece"]}, {q:"Hattuşaş bugün hangi şehrimizdedir?", a:2, options:["İzmir","Ankara","Çorum"]}, {q:"Hitit meclisinin adı nedir?", a:0, options:["Pankuş","Kurultay","Divan"]}, {q:"Hititlerin sembolü nedir?", a:1, options:["Kartal","Güneş Kursu","Aslan"]}, {q:"Hititlerde tanrılara sunulan tarafsız günlükler?", a:2, options:["Günce","Yıllık","Anal"]}, {q:"'Bin Tanrı İli' olarak tanınan Anadolu uygarlığı?", a:0, options:["Hititler","Urartular","Frigler"]}, {q:"Kadeş Antlaşması hangi iki devlet arasındadır?", a:2, options:["Hitit-Sümer","Hitit-Asur","Hitit-Mısır"]}, {q:"Hititler hangi madeni işleyerek silah yapmıştır?", a:2, options:["Altın","Gümüş","Demir"]} ]
+    };
+
+    function validateStart() {
+        pName = document.getElementById('player-name').value.trim() || "Muhafız";
+        updateLevelVisuals();
+        document.getElementById('intro-screen').style.display = 'none';
+        document.getElementById('game-container').style.display = 'block';
+        document.getElementById('question-box').style.display = 'block';
+        gameActive = true; 
+        bgAudio.play().catch(e => {}); // Arka plan müziğini başlat
+        prepareLevelQuestions(); 
+        initQuestion(); 
+        requestAnimationFrame(gameLoop);
+    }
+
+    function updateLevelVisuals() {
+        const assets = levelAssets[currentLevel];
+        document.body.style.backgroundImage = `url('${assets.bg}')`;
+        document.getElementById('boss').src = assets.boss;
+    }
+
+    function prepareLevelQuestions() {
+        let pool = [...rawQuestions[currentLevel]].sort(() => 0.5 - Math.random());
+        levelQuestions = pool.slice(0, QUESTIONS_PER_LEVEL);
+        currentIdx = 0;
+    }
+
+    function initQuestion() {
+        if(!gameActive || isBossLevel) return;
+        let data = levelQuestions[currentIdx];
+        document.getElementById('question-box').innerText = data.q;
+        document.getElementById('q-count').innerText = (currentIdx + 1) + "/" + levelQuestions.length;
+        for(let i=0; i<3; i++) {
+            let opt = document.getElementById('opt-'+i);
+            opt.innerText = data.options[i];
+            opt.style.visibility = "visible";
+        }
+        groupX = -700;
+    }
+
+    function fireKilic() {
+        if(!gameActive) return;
+        const k = document.createElement('img'); k.src = 'kılıç.png'; k.className = 'kilic';
+        k.style.left = '180px'; k.style.top = (knightY + 20) + 'px';
+        document.getElementById('game-container').appendChild(k);
+        let kx = 180;
+        const m = setInterval(() => {
+            kx += 22; k.style.left = kx + 'px';
+            if(!isBossLevel) {
+                for(let i=0; i<3; i++) {
+                    const opt = document.getElementById('opt-'+i);
+                    let or = opt.getBoundingClientRect(); let kr = k.getBoundingClientRect();
+                    if(kr.right > or.left && kr.left < or.right && kr.top < or.bottom && kr.bottom > or.top) {
+                        checkAnswer(i); k.remove(); clearInterval(m); return;
+                    }
+                }
+            } else {
+                let br = document.getElementById('boss').getBoundingClientRect();
+                let kr = k.getBoundingClientRect();
+                if(kr.right > br.left && kr.top < br.bottom && kr.bottom > br.top) {
+                    bossHP--; updateBossBar(); score += 50; document.getElementById('score-val').innerText = score;
+                    k.remove(); clearInterval(m);
+                    if(bossHP <= 0) handleBossDefeat();
+                    return;
+                }
+            }
+            if(kx > window.innerWidth) { k.remove(); clearInterval(m); }
+        }, 20);
+    }
+
+    function handleBossDefeat() {
+        if(!isBossLevel) return;
+        stopBoss();
+        isBossLevel = false;
+        document.getElementById('boss').style.display = 'none';
+        document.getElementById('boss-hp-container').style.display = 'none';
+        
+        bgAudio.play().catch(e => {}); // Boss ölünce fon müziği tekrar başlar
+        
+        if(currentLevel < 4) {
+            setTimeout(nextLevelLogic, 1000); 
+        } else {
+            finishGame();
+        }
+    }
+
+    function checkAnswer(i) {
+        if(isBossLevel) return;
+        if(i === levelQuestions[currentIdx].a) {
+            score += 100; document.getElementById('score-val').innerText = score;
+            currentIdx++;
+            if(currentIdx >= levelQuestions.length) {
+                document.getElementById('question-group').style.display = 'none';
+                document.getElementById('question-box').style.display = 'none';
+                setTimeout(startBoss, 500);
+            } else { 
+                groupX = -700; 
+                setTimeout(initQuestion, 300); 
+            }
+        } else {
+            lives--; document.getElementById('lives').innerText = "❤️".repeat(Math.max(0, lives));
+            if(lives <= 0) finishGame();
+            groupX = -700;
+        }
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if((e.key === 'j' || e.key === 'J') && gameActive) {
+            if(!isBossLevel) checkAnswer(levelQuestions[currentIdx].a);
+            else handleBossDefeat();
+        }
+    });
+
+    let bossInts = [];
+    function startBoss() {
+        if(!gameActive) return;
+        isBossLevel = true;
+        
+        bgAudio.pause(); // Fon müziğini durdur
+        bossAudio.currentTime = 0;
+        bossAudio.play().catch(e => {}); // Boss müziğini başlat
+        
+        bossHP = 15 + (currentLevel * 5);
+        document.getElementById('boss-hp-container').style.display = 'block';
+        updateBossBar();
+        document.getElementById('boss').style.display = 'block';
+        
+        bossInts.push(setInterval(moveBossRandomly, 1500));
+        bossInts.push(setInterval(spinBoss, 5000));
+        bossInts.push(setInterval(showBossSpeech, 3500));
+        bossInts.push(setInterval(() => { if(isBossLevel) spawnProj(); }, 1300));
+    }
+
+    function stopBoss() {
+        bossAudio.pause();
+        bossInts.forEach(clearInterval);
+        bossInts = [];
+        document.getElementById('boss-speech').style.display = 'none';
+    }
+
+    function nextLevelLogic() {
+        currentLevel++;
+        speed += 0.5;
+        updateLevelVisuals();
+        document.getElementById('question-group').style.display = 'flex';
+        document.getElementById('question-box').style.display = 'block';
+        prepareLevelQuestions(); 
+        initQuestion();
+        gameActive = true;
+    }
+
+    function moveBossRandomly() {
+        const b = document.getElementById('boss');
+        b.style.top = (Math.random() * 60 + 10) + "%";
+        b.style.right = (Math.random() * 150 + 50) + "px";
+    }
+
+    function spinBoss() { document.getElementById('boss').classList.add('boss-spin'); setTimeout(() => document.getElementById('boss').classList.remove('boss-spin'), 1000); }
+
+    function showBossSpeech() {
+        const s = document.getElementById('boss-speech');
+        s.innerText = bossQuotes[currentLevel][Math.floor(Math.random() * bossQuotes[currentLevel].length)];
+        s.style.display = 'block'; setTimeout(() => s.style.display = 'none', 2000);
+    }
+
+    function spawnProj() {
+        const p = document.createElement('img');
+        p.src = currentLevel === 4 ? 'hititgun.png' : 'çivi.png';
+        p.className = 'projectile' + (currentLevel === 4 ? ' hitit-projectile' : '');
+        const bR = document.getElementById('boss').getBoundingClientRect();
+        p.style.right = (window.innerWidth - bR.left) + "px"; p.style.top = (bR.top + 100) + "px";
+        document.getElementById('game-container').appendChild(p);
+        let px = (window.innerWidth - bR.left);
+        const m = setInterval(() => {
+            px += 16; p.style.right = px + 'px';
+            let kR = document.getElementById('knight').getBoundingClientRect();
+            let pR = p.getBoundingClientRect();
+            if(kR.left < pR.right && kR.right > pR.left && kR.top < pR.bottom && kR.bottom > pR.top) {
+                lives--; document.getElementById('lives').innerText = "❤️".repeat(Math.max(0, lives));
+                if(lives <= 0) finishGame();
+                p.remove(); clearInterval(m);
+            }
+            if(px > window.innerWidth || !isBossLevel) { p.remove(); clearInterval(m); }
+        }, 20);
+    }
+
+    function finishGame() {
+        gameActive = false; stopBoss(); bgAudio.pause();
+        saveScore(pName, score);
+        document.getElementById('game-container').style.display = 'none';
+        document.getElementById('leaderboard-screen').style.display = 'flex';
+        const scores = JSON.parse(localStorage.getItem('muhafizScores')) || [];
+        document.getElementById('leaderboard-body').innerHTML = scores.map((s, i) => `<tr><td>${i+1}</td><td>${s.name}</td><td>${s.score}</td></tr>`).join('');
+    }
+
+    function saveScore(n, s) {
+        let sc = JSON.parse(localStorage.getItem('muhafizScores')) || [];
+        sc.push({name: n, score: s}); sc.sort((a,b) => b.score - a.score);
+        localStorage.setItem('muhafizScores', JSON.stringify(sc.slice(0, 10)));
+    }
+
+    function updateBossBar() { document.getElementById('boss-hp-bar').style.width = (bossHP / (15+(currentLevel*5)) * 100) + "%"; }
+
+    function gameLoop() {
+        if (gameActive) {
+            document.getElementById('knight').style.top = knightY + 'px';
+            if (!isBossLevel) {
+                groupX += speed; document.getElementById('question-group').style.right = groupX + 'px';
+                if (groupX > window.innerWidth + 600) { lives--; document.getElementById('lives').innerText = "❤️".repeat(Math.max(0, lives)); groupX = -700; if(lives <= 0) finishGame(); }
+            }
+        }
+        requestAnimationFrame(gameLoop);
+    }
+
+    window.onpointermove = (e) => { knightY = e.clientY - 45; };
+    window.onpointerdown = () => { if(gameActive) fireKilic(); };
+</script>
+</body>
+</html>
